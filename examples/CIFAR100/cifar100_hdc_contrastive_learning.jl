@@ -140,7 +140,7 @@ else
 end
 
 
-@inline function get_negative_idx(ys::AbstractVector{Int8}, target::Int8)
+@inline function get_negative_idx(ys::AbstractVector{Int8}, target::Int8)::Int
     n = length(ys)
     while true
         idx = rand(1:n)

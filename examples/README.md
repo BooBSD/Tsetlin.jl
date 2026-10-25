@@ -122,6 +122,14 @@ Run the Fashion-MNIST HDC training example:
 julia -O3 -t auto examples/FashionMNIST/fmnist_hdc.jl
 ```
 
+### Fashion-MNIST Contrastive Learning Example Using HyperDimensional Computing Hypervectors
+
+Run the Fashion-MNIST **Contrastive Learning** HDC training example:
+
+```shell
+julia -O3 -t auto examples/FashionMNIST/fmnist_hdc_contrastive_learning.jl
+```
+
 ### Fashion-MNIST Example Using Convolutional Preprocessing
 
 Run the Fashion-MNIST training example:
