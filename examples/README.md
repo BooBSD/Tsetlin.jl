@@ -114,6 +114,16 @@ Run the Noisy Amazon Sales training example:
 julia -O3 -t auto examples/AmazonSales/amazon.jl
 ```
 
+### Fashion-MNIST Contrastive Learning Example
+
+In **contrastive learning**, a binary classifier effectively acts as a multiclass classifier, with clauses shared across multiple classes.
+
+Run the Fashion-MNIST Contrastive Learning training example:
+
+```shell
+julia -O3 -t auto examples/FashionMNIST/fmnist_contrastive_learning.jl
+```
+
 ### Fashion-MNIST Example Using HyperDimensional Computing Hypervectors
 
 Run the Fashion-MNIST HDC training example:
