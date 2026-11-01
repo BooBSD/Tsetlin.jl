@@ -82,7 +82,7 @@ mutable struct TMClassifier{ClassType, N, C, LF, TMType}
     clauses_num::Int32
     T::Int32
     S::Int32
-    s::Int32
+    s::Float64
     L::Int32
     const LF::Int32
     const clause_size::UInt32
@@ -96,7 +96,7 @@ mutable struct TMClassifier{ClassType, N, C, LF, TMType}
         @assert 1 <= include_limit <= state_max "include_limit must be between 1 to $(state_max)."
         ClassType = typeof(first(Y))
         N = cld(clause_size, 64)
-        s = round(Int, clause_size / S)
+        s = 1 / S
         StateType = STATE_TYPES[findfirst(T -> state_max <= typemax(T), STATE_TYPES)]
         if ClassType == Bool
             TMType = TMClauses{StateType}
@@ -205,7 +205,7 @@ end
 
 
 @inline function next_clause_jump(inv_log::Float64)::Int
-    return 1 + unsafe_trunc(Int, log(1.0 - rand()) * inv_log)
+    return 1 + unsafe_trunc(Int, log1p(-rand()) * inv_log)
 end
 
 
@@ -316,25 +316,26 @@ function feedback!(tm::TMClassifier{<:Any, N, C}, clauses::TMClauses{StateType},
                 end
             end
         else
-            for _ in 1:tm.s
-                # Extracting two random UInt32 values from a single random UInt64
-                rnd = rand(UInt64)
-
-                i = rem(rnd, clause_size) + 1
+            type1b_inv_log = 1.0 / log1p(-tm.s)
+            i = next_clause_jump(type1b_inv_log)
+            @inbounds while i <= clause_size
                 new_c = sat_sub(c[i], one(StateType))
                 d = (i + 63) >> 6
                 r = (i - 1) & 63
                 l_mask = l[d] & ~(1 << r) | UInt64(new_c >= include_limit) << r
                 c[i] = new_c
                 l[d] = ifelse(exclusive_literals, l_mask & ~li[d], l_mask)  # contradiction fix
-
-                i = rem((rnd >> 32), clause_size) + 1
+                i += next_clause_jump(type1b_inv_log)
+            end
+            i = next_clause_jump(type1b_inv_log)
+            @inbounds while i <= clause_size
                 new_ci = sat_sub(ci[i], one(StateType))
                 d = (i + 63) >> 6
                 r = (i - 1) & 63
                 li_mask = li[d] & ~(1 << r) | UInt64(new_ci >= include_limit) << r
                 ci[i] = new_ci
                 li[d] = ifelse(exclusive_literals, li_mask & ~l[d], li_mask)  # contradiction fix
+                i += next_clause_jump(type1b_inv_log)
             end
         end
         index && update_index(tm, l, li, l_idx)
@@ -479,7 +480,7 @@ function train!(tm::TMClassifier{ClassType}, x_train::InputBatch, y_train::Abstr
     @assert best_tms_size in 0:2000
     if verbose > 0
         density = round(sum(sum(count_ones, x) for x in x_train) / (tm.clause_size * length(y_train)) * 100, digits=2)
-        println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+        println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
         println("Input vector size: $(tm.clause_size) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
         println("Expected average clause literal density: $(round(tm.L / tm.clause_size * 100, digits=2))%. Using literals index: $(index).")
         println("Running in $(nthreads()) threads. Accuracy over $(epochs) epochs:\n")
@@ -507,7 +508,7 @@ function train!(tm::TMClassifier{ClassType}, x_train::InputBatch, y_train::Abstr
         multiplier = ifelse(ClassType == Bool, 1, 2)
         average_clause_density = round((literals_sum(tm) / (tm.classes_num * tm.clauses_num * multiplier)) / tm.clause_size * 100, digits=2)
         @printf("\n%s epochs done in %s. Best accuracy: %.2f%%.\n", epochs, elapsed, best_acc * 100)
-        println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+        println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
         println("Input vector size: $(tm.clause_size) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
         println("Average clause literal density: $(average_clause_density)%. Using literals index: $(index).\n")
     end

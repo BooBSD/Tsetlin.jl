@@ -15,23 +15,29 @@ using .Tsetlin: TMClassifier, InputVector, InputBatch, train!, unzip, vote, accu
 # const DATASET = MNIST
 const DATASET = FashionMNIST
 const RANDOM_NEGATIVE_SAMPLE = false
-const THRESHOLDS = (0.2)            # 1-bit booleanization
-# THRESHOLDS = (0, 0.25, 0.5, 0.75)   # 4-bit booleanization
+# const THRESHOLDS = (0.2)                # 1-bit booleanization
+const THRESHOLDS = (0, 0.25, 0.5, 0.75) # 4-bit booleanization
 
 # const CLAUSES = 10
-# const T = 26
-# const S = 800
+# const T = 10
+# const S = 5000
 # const L = 120
 # const LF = 100
 
 const CLAUSES = 100
-const T = 50
-const S = 800
+const T = 27
+const S = 10000
 const L = 150
 const LF = 75
 
+# const CLAUSES = 2560
+# const T = 45
+# const S = 15000 # 8000
+# const L = 16
+# const LF = 8
+
 const STATES_NUM = 256
-const INCLUDE_LIMIT = 200
+const INCLUDE_LIMIT = 128
 const EPOCHS = 1000
 
 
@@ -73,8 +79,8 @@ function main()
     mix_target!(x_sample, view(X_train, :, 1), first(values(hv_targets)))
     tm = TMClassifier(input_size, [true, false], CLAUSES, T, S, L, LF, states_num=STATES_NUM, include_limit=INCLUDE_LIMIT)
     density = round(sum(count_ones, x_sample) / input_size * 100, digits=2)
-    println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)).")
     println("Expected average clause literal density: $(round(tm.L / input_size * 100, digits=2))%. Using literals index: false.")
     println("Running in $(nthreads()) threads. Training over $(EPOCHS) epochs:\n")
 
@@ -134,8 +140,8 @@ function main()
     elapsed = Time(0) + Second(round(Int, all_time))
     average_clause_density = round((literals_sum(tm) / (tm.classes_num * tm.clauses_num * 2)) / input_size * 100, digits=2)
     println("\n$(EPOCHS) epochs done in $(elapsed).")
-    println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)).")
     println("Average clause literal density: $(average_clause_density)%. Using literals index: false.\n")
 end
 
