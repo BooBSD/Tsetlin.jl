@@ -52,6 +52,7 @@ function bundle(
     fill!(acc, zero(BUNDLE_ACC_TYPE))
     scratch = BitVector(undef, HV_DIMENSIONS)
     chunks = scratch.chunks
+    X, Y = size(image)
     @inbounds for x in 1:X
         hv_x_chunks = hvectors[x].chunks
         for y in 1:Y
@@ -158,7 +159,7 @@ function main()
     tm = TMClassifier(HV_DIMENSIONS, [true, false], CLAUSES, T, S, L, LF, states_num=STATES_NUM, include_limit=INCLUDE_LIMIT)
     density = round(sum(count_ones, x_sample) / HV_DIMENSIONS * 100, digits=2)
     println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Expected average clause literal density: $(round(tm.L / HV_DIMENSIONS * 100, digits=2))%. Using literals index: false.")
     println("Running in $(nthreads()) threads. Training over $(EPOCHS) epochs:\n")
 
@@ -219,7 +220,7 @@ function main()
     average_clause_density = round((literals_sum(tm) / (tm.classes_num * tm.clauses_num * 2)) / HV_DIMENSIONS * 100, digits=2)
     println("\n$(EPOCHS) epochs done in $(elapsed).")
     println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Average clause literal density: $(average_clause_density)%. Using literals index: false.\n")
 end
 

@@ -80,7 +80,7 @@ function main()
     tm = TMClassifier(input_size, [true, false], CLAUSES, T, S, L, LF, states_num=STATES_NUM, include_limit=INCLUDE_LIMIT)
     density = round(sum(count_ones, x_sample) / input_size * 100, digits=2)
     println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)).")
+    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Expected average clause literal density: $(round(tm.L / input_size * 100, digits=2))%. Using literals index: false.")
     println("Running in $(nthreads()) threads. Training over $(EPOCHS) epochs:\n")
 
@@ -141,7 +141,7 @@ function main()
     average_clause_density = round((literals_sum(tm) / (tm.classes_num * tm.clauses_num * 2)) / input_size * 100, digits=2)
     println("\n$(EPOCHS) epochs done in $(elapsed).")
     println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)).")
+    println("Input vector size: $(input_size) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Average clause literal density: $(average_clause_density)%. Using literals index: false.\n")
 end
 

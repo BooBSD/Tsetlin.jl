@@ -19,7 +19,9 @@ const BUNDLE_ACC_TYPE = Float32
 const HV_DIMENSIONS = 1024 * 32
 const DATASET_CACHING = false
 
-const HV_NUMBERS = 28 + 28
+const X = 28
+const Y = 28
+const HV_NUMBERS = X + Y
 
 const CLAUSES = 128
 const T = 1024
@@ -41,15 +43,16 @@ const EPOCHS = 1000
 function bundle!(
     acc::Vector{BUNDLE_ACC_TYPE},
     scratch::BitVector,
-    image::Matrix{Float32},
+    image::Matrix{BUNDLE_ACC_TYPE},
     hvectors::Memory{BitVector},
 )::BitVector
     fill!(acc, zero(BUNDLE_ACC_TYPE))
     chunks = scratch.chunks
-    @inbounds for x in 1:28
+    X, Y = size(image)
+    @inbounds for x in 1:X
         hv_x_chunks = hvectors[x].chunks
-        for y in 1:28
-            hv_y_chunks = hvectors[28 + y].chunks
+        for y in 1:Y
+            hv_y_chunks = hvectors[X + y].chunks
             weight = image[x, y]
             w_pos = weight
             w_neg = -weight
@@ -87,8 +90,8 @@ if DATASET_CACHING
     println("Done.")
 else
     print("\nPreparing dataset... ")
-    x_train, y_train = unzip([DATASET(:train, Tx=Float32)...])
-    x_test, y_test = unzip([DATASET(:test, Tx=Float32)...])
+    x_train, y_train = unzip([DATASET(:train, Tx=BUNDLE_ACC_TYPE)...])
+    x_test, y_test = unzip([DATASET(:test, Tx=BUNDLE_ACC_TYPE)...])
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin

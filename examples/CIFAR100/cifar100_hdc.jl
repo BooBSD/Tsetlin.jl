@@ -17,7 +17,10 @@ const BUNDLE_ACC_TYPE = Float32
 const HV_DIMENSIONS = 1024 * 32
 const DATASET_CACHING = false
 
-const HV_NUMBERS = 3 + 32 + 32
+const X = 32
+const Y = 32
+const CHANNELS = 3
+const HV_NUMBERS = CHANNELS + X + Y
 
 const CLAUSES = 128
 const T = 1024
@@ -33,17 +36,18 @@ const EPOCHS = 1000
 function bundle!(
     acc::Vector{BUNDLE_ACC_TYPE},
     scratch::BitVector,
-    image::Array{Float32, 3},
+    image::Array{BUNDLE_ACC_TYPE, 3},
     hvectors::Memory{BitVector},
 )::BitVector
     fill!(acc, zero(BUNDLE_ACC_TYPE))
     chunks = scratch.chunks
-    @inbounds for channel in 1:3
+    X, Y, CHANNELS = size(image)
+    @inbounds for channel in 1:CHANNELS
         hv_channel_chunks = hvectors[channel].chunks
-        for x in 1:32
-            hv_x_chunks = hvectors[3 + x].chunks
-            for y in 1:32
-                hv_y_chunks = hvectors[3 + 32 + y].chunks
+        for x in 1:X
+            hv_x_chunks = hvectors[CHANNELS + x].chunks
+            for y in 1:Y
+                hv_y_chunks = hvectors[CHANNELS + X + y].chunks
                 weight = image[x, y, channel]
                 w_pos = weight
                 w_neg = -weight
@@ -83,8 +87,8 @@ if DATASET_CACHING
     println("Done.")
 else
     print("\nPreparing dataset... ")
-    x_train, y_train = unzip([CIFAR100(:train, Tx=Float32)...])
-    x_test, y_test = unzip([CIFAR100(:test, Tx=Float32)...])
+    x_train, y_train = unzip([CIFAR100(:train, Tx=BUNDLE_ACC_TYPE)...])
+    x_test, y_test = unzip([CIFAR100(:test, Tx=BUNDLE_ACC_TYPE)...])
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin

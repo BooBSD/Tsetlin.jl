@@ -19,7 +19,10 @@ const HV_DIMENSIONS = 1024 * 64
 const RANDOM_NEGATIVE_SAMPLE = false
 const DATASET_CACHING = false
 
-const HV_NUMBERS = 3 + 32 + 32
+const X = 32
+const Y = 32
+const CHANNELS = 3
+const HV_NUMBERS = CHANNELS + X + Y
 
 const CLAUSES = 128
 const T = 1024 * 2
@@ -48,12 +51,13 @@ function bundle(
     fill!(acc, zero(BUNDLE_ACC_TYPE))
     scratch = BitVector(undef, HV_DIMENSIONS)
     chunks = scratch.chunks
-    @inbounds for channel in 1:3
+    X, Y, CHANNELS = size(image)
+    @inbounds for channel in 1:CHANNELS
         hv_channel_chunks = hvectors[channel].chunks
-        for x in 1:32
-            hv_x_chunks = hvectors[3 + x].chunks
-            for y in 1:32
-                hv_y_chunks = hvectors[3 + 32 + y].chunks
+        for x in 1:X
+            hv_x_chunks = hvectors[CHANNELS + x].chunks
+            for y in 1:Y
+                hv_y_chunks = hvectors[CHANNELS + X + y].chunks
                 weight = image[x, y, channel]
                 w_pos = weight
                 w_neg = -weight
@@ -102,8 +106,8 @@ if DATASET_CACHING
     println("Done.")
 else
     print("\nPreparing dataset... ")
-    x_train, y_train = unzip([CIFAR100(:train, Tx=Float32)...])
-    x_test, y_test = unzip([CIFAR100(:test, Tx=Float32)...])
+    x_train, y_train = unzip([CIFAR100(:train, Tx=BUNDLE_ACC_TYPE)...])
+    x_test, y_test = unzip([CIFAR100(:test, Tx=BUNDLE_ACC_TYPE)...])
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin
@@ -156,8 +160,8 @@ function main()
     mix_target!(x_sample, X_train[1], first(values(hv_targets)))
     tm = TMClassifier(HV_DIMENSIONS, [true, false], CLAUSES, T, S, L, LF, states_num=STATES_NUM, include_limit=INCLUDE_LIMIT)
     density = round(sum(count_ones, x_sample) / HV_DIMENSIONS * 100, digits=2)
-    println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("\nClasses: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Expected average clause literal density: $(round(tm.L / HV_DIMENSIONS * 100, digits=2))%. Using literals index: false.")
     println("Running in $(nthreads()) threads. Training over $(EPOCHS) epochs:\n")
 
@@ -217,8 +221,8 @@ function main()
     elapsed = Time(0) + Second(round(Int, all_time))
     average_clause_density = round((literals_sum(tm) / (tm.classes_num * tm.clauses_num * 2)) / HV_DIMENSIONS * 100, digits=2)
     println("\n$(EPOCHS) epochs done in $(elapsed).")
-    println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S) (s: $(tm.s)), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
-    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(X_train)).")
+    println("Classes: $(tm.classes_num), clauses: $(tm.clauses_num), T: $(tm.T), S: $(tm.S), L: $(tm.L), LF: $(tm.LF), state range: 0-$(tm.state_max), include limit: $(tm.include_limit).")
+    println("Input vector size: $(HV_DIMENSIONS) bits, density: $(density)%, training dataset size: $(length(y_train)), testing dataset size: $(length(y_test)).")
     println("Average clause literal density: $(average_clause_density)%. Using literals index: false.\n")
 end
 
