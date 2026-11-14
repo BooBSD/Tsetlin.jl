@@ -160,19 +160,19 @@ end
 @inline function vote(tm::TMClassifier{<:Any, <:Any, C}, clauses::TMClauses, x::AbstractVector{UInt64}; index::Bool=false)::Tuple{Int, Int} where C
     pos = 0
     neg = 0
-    if !index
-        @inbounds for i in 1:C
-            pos += check_clause(tm, x, view(clauses.positive_included_literals, :, i), view(clauses.positive_included_literals_inverted, :, i))
-        end
-        @inbounds for i in 1:C
-            neg += check_clause(tm, x, view(clauses.negative_included_literals, :, i), view(clauses.negative_included_literals_inverted, :, i))
-        end
-    else
+    if index
         @inbounds for i in 1:C
             pos += check_clause(tm, x, view(clauses.positive_included_literals, :, i), view(clauses.positive_included_literals_inverted, :, i), view(clauses.positive_included_literals_idx, :, i))
         end
         @inbounds for i in 1:C
             neg += check_clause(tm, x, view(clauses.negative_included_literals, :, i), view(clauses.negative_included_literals_inverted, :, i), view(clauses.negative_included_literals_idx, :, i))
+        end
+    else
+        @inbounds for i in 1:C
+            pos += check_clause(tm, x, view(clauses.positive_included_literals, :, i), view(clauses.positive_included_literals_inverted, :, i))
+        end
+        @inbounds for i in 1:C
+            neg += check_clause(tm, x, view(clauses.negative_included_literals, :, i), view(clauses.negative_included_literals_inverted, :, i))
         end
     end
     return pos, neg
@@ -252,7 +252,7 @@ function feedback!(tm::TMClassifier{<:Any, N, C}, clauses::TMClauses{StateType},
         li = view(literals_inverted1, :, j)
         l_idx = view(literals1_idx, :, j)
         j += next_clause_jump(inv_log)
-        if (!index ? check_clause(tm, x, l, li) : check_clause(tm, x, l, li, l_idx)) > 0
+        if (index ? check_clause(tm, x, l, li, l_idx) : check_clause(tm, x, l, li)) > 0
             if include_literals_sum(l, li, N) < tm.L
                 # for i = 1:tm.clause_size
                 #     if (x.x[i] == true) && (c[i] < state_max)
@@ -349,7 +349,7 @@ function feedback!(tm::TMClassifier{<:Any, N, C}, clauses::TMClauses{StateType},
         li = view(literals_inverted2, :, j)
         l_idx = view(literals2_idx, :, j)
         j += next_clause_jump(inv_log)
-        (!index ? check_clause(tm, x, l, li) : check_clause(tm, x, l, li, l_idx)) > 0 || continue
+        (index ? check_clause(tm, x, l, li, l_idx) : check_clause(tm, x, l, li)) > 0 || continue
         # for i = 1:tm.clause_size
         #     if (x.x[i] == false) && (c[i] < include_limit)
         #         c[i] += one(StateType)
