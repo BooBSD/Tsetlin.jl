@@ -18,23 +18,27 @@ const RANDOM_NEGATIVE_SAMPLE = false
 # const THRESHOLDS = (0.2)                # 1-bit booleanization
 const THRESHOLDS = (0, 0.25, 0.5, 0.75) # 4-bit booleanization
 
+
+# 1-bit booleanization
 # const CLAUSES = 10
 # const T = 10
 # const S = 5000
 # const L = 120
 # const LF = 100
 
-const CLAUSES = 100
-const T = 27
-const S = 10000
-const L = 150
-const LF = 75
+# 4-bits booleanization
+const CLAUSES = 10
+const T = 100
+const S = 1000
+const L = 1200
+const LF = 600
 
-# const CLAUSES = 2560
-# const T = 45
-# const S = 15000 # 8000
-# const L = 16
-# const LF = 8
+# const CLAUSES = 100
+# const T = 27
+# const S = 10000
+# const L = 150
+# const LF = 75
+
 
 const STATES_NUM = 256
 const INCLUDE_LIMIT = 128
@@ -48,12 +52,11 @@ const EPOCHS = 1000
 end
 
 
-@inline function get_negative_idx(ys::AbstractVector{Int}, target::Int)::Int
-    n = length(ys)
+@inline function get_negative_hv(hvs::Dict{Int, BitVector}, target::Int)::BitVector
     while true
-        idx = rand(1:n)
-        @inbounds if ys[idx] != target
-            return idx
+        cls, hv = rand(hvs)
+        @inbounds if cls != target
+            return hv
         end
     end
 end
@@ -99,8 +102,7 @@ function main()
                     mix_target!(res, x, hv_targets[y])
                     train!(tm, res, true)
                     if RANDOM_NEGATIVE_SAMPLE
-                        neg_idx = get_negative_idx(y_train, y)
-                        mix_target!(res, x, hv_targets[y_train[neg_idx]])
+                        mix_target!(res, x, get_negative_hv(hv_targets, y))
                         train!(tm, res, false)
                     else
                         @inbounds for (cls, hv_target) in hv_targets
