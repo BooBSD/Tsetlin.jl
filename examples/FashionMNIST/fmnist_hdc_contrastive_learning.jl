@@ -41,8 +41,6 @@ const STATES_NUM = 64000
 const INCLUDE_LIMIT = 32000
 const EPOCHS = 1000
 
-const R_mask = bitrand(HV_DIMENSIONS)
-
 
 function bundle(
     acc::Vector{BUNDLE_ACC_TYPE},
@@ -89,10 +87,17 @@ end
 
 @inline function mix_target!(result::InputVector, x::BitVector, target::BitVector)
     @inbounds @simd for i in 1:length(x.chunks)
-        # XOR algo
         result[i] = x.chunks[i] ⊻ target.chunks[i]
-        # Mix algo
-        # result[i] = ((x.chunks[i] & ~R_mask.chunks[i]) | (target.chunks[i] & R_mask.chunks[i]))
+    end
+end
+
+
+@inline function get_negative_hv(hvs::Dict{Int8, BitVector}, target::Int8)::BitVector
+    while true
+        cls, hv = rand(hvs)
+        @inbounds if cls != target
+            return hv
+        end
     end
 end
 
@@ -142,17 +147,6 @@ else
 end
 
 
-@inline function get_negative_idx(ys::AbstractVector{Int8}, target::Int8)::Int
-    n = length(ys)
-    while true
-        idx = rand(1:n)
-        @inbounds if ys[idx] != target
-            return idx
-        end
-    end
-end
-
-
 function main()
     x_sample = InputVector(HV_DIMENSIONS)
     mix_target!(x_sample, X_train[1], first(values(hv_targets)))
@@ -178,8 +172,7 @@ function main()
                     mix_target!(res, X, hv_targets[y])
                     train!(tm, res, true)
                     if RANDOM_NEGATIVE_SAMPLE
-                        neg_idx = get_negative_idx(y_train, y)
-                        mix_target!(res, X, hv_targets[y_train[neg_idx]])
+                        mix_target!(res, X, get_negative_hv(hv_targets, y))
                         train!(tm, res, false)
                     else
                         @inbounds for (cls, hv_target) in hv_targets
