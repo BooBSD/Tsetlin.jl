@@ -165,19 +165,19 @@ function main()
         @inbounds for e in 1:EPOCHS
             training_time = @elapsed begin
                 @threads for i in randperm(length(y_train))
-                    X = X_train[i]
+                    x = X_train[i]
                     y = y_train[i]
                     tid = Threads.threadid() - n_interact
                     res = results[tid]
-                    mix_target!(res, X, hv_targets[y])
+                    mix_target!(res, x, hv_targets[y])
                     train!(tm, res, true)
                     if RANDOM_NEGATIVE_SAMPLE
-                        mix_target!(res, X, get_negative_hv(hv_targets, y))
+                        mix_target!(res, x, get_negative_hv(hv_targets, y))
                         train!(tm, res, false)
                     else
                         @inbounds for (cls, hv_target) in hv_targets
                             if cls != y
-                                mix_target!(res, X, hv_targets[cls])
+                                mix_target!(res, x, hv_targets[cls])
                                 train!(tm, res, false)
                             end
                         end
