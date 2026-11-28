@@ -40,8 +40,6 @@ const STATES_NUM = 64000
 const INCLUDE_LIMIT = 32000
 const EPOCHS = 1000
 
-const R_mask = bitrand(HV_DIMENSIONS)
-
 
 function bundle(
     acc::Vector{BUNDLE_ACC_TYPE},
@@ -91,10 +89,17 @@ end
 
 @inline function mix_target!(result::InputVector, x::BitVector, target::BitVector)
     @inbounds @simd for i in 1:length(x.chunks)
-        # XOR algo
         result[i] = x.chunks[i] ⊻ target.chunks[i]
-        # Mix algo
-        # result[i] = ((x.chunks[i] & ~R_mask.chunks[i]) | (target.chunks[i] & R_mask.chunks[i]))
+    end
+end
+
+
+@inline function get_negative_hv(hvs::Dict{Int, BitVector}, target::Int)::BitVector
+    while true
+        cls, hv = rand(hvs)
+        @inbounds if cls != target
+            return hv
+        end
     end
 end
 
@@ -111,12 +116,10 @@ else
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin
-        # Convert y_train and y_test to the Int8 type to save memory
-        y_train = [Int8(y[:fine]) for y in y_train]
-        y_test = [Int8(y[:fine]) for y in y_test]
-
+        y_train = [y[:fine] for y in y_train]
+        y_test = [y[:fine] for y in y_test]
         targets_length = length(unique(y_train))
-        hv_targets = Dict{Int8, BitVector}()
+        hv_targets = Dict{Int, BitVector}()
         for y in unique(y_train)
             hv_targets[y] = bitrand(HV_DIMENSIONS)
         end
@@ -144,17 +147,6 @@ else
 end
 
 
-@inline function get_negative_idx(ys::AbstractVector{Int8}, target::Int8)::Int
-    n = length(ys)
-    while true
-        idx = rand(1:n)
-        @inbounds if ys[idx] != target
-            return idx
-        end
-    end
-end
-
-
 function main()
     x_sample = InputVector(HV_DIMENSIONS)
     mix_target!(x_sample, X_train[1], first(values(hv_targets)))
@@ -173,20 +165,19 @@ function main()
         @inbounds for e in 1:EPOCHS
             training_time = @elapsed begin
                 @threads for i in randperm(length(y_train))
-                    X = X_train[i]
+                    x = X_train[i]
                     y = y_train[i]
                     tid = Threads.threadid() - n_interact
                     res = results[tid]
-                    mix_target!(res, X, hv_targets[y])
+                    mix_target!(res, x, hv_targets[y])
                     train!(tm, res, true)
                     if RANDOM_NEGATIVE_SAMPLE
-                        neg_idx = get_negative_idx(y_train, y)
-                        mix_target!(res, X, hv_targets[y_train[neg_idx]])
+                        mix_target!(res, x, get_negative_hv(hv_targets, y))
                         train!(tm, res, false)
                     else
                         @inbounds for (cls, hv_target) in hv_targets
                             if cls != y
-                                mix_target!(res, X, hv_targets[cls])
+                                mix_target!(res, x, hv_targets[cls])
                                 train!(tm, res, false)
                             end
                         end
@@ -195,13 +186,13 @@ function main()
             end
             testing_time = @elapsed begin
                 len = length(X_test)
-                predicted::Vector{Int8} = Vector{Int8}(undef, len)
+                predicted::Vector{Int} = Vector{Int}(undef, len)
                 @threads for i in 1:len
                     x = X_test[i]
                     tid = Threads.threadid() - n_interact
                     res = results[tid]
                     best_vote = typemin(Int64)
-                    best_cls = typemin(Int8)
+                    best_cls = typemin(Int)
                     @inbounds for (cls, hv_target) in hv_targets
                         mix_target!(res, x, hv_target)
                         pos, neg = vote(tm, tm.clauses, res)
