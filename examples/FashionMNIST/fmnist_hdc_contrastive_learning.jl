@@ -92,7 +92,7 @@ end
 end
 
 
-@inline function get_negative_hv(hvs::Dict{Int8, BitVector}, target::Int8)::BitVector
+@inline function get_negative_hv(hvs::Dict{Int, BitVector}, target::Int)::BitVector
     while true
         cls, hv = rand(hvs)
         @inbounds if cls != target
@@ -114,12 +114,8 @@ else
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin
-        # Convert y_train and y_test to the Int8 type to save memory
-        y_train = Int8.(y_train)
-        y_test = Int8.(y_test)
-
         targets_length = length(unique(y_train))
-        hv_targets = Dict{Int8, BitVector}()
+        hv_targets = Dict{Int, BitVector}()
         for y in unique(y_train)
             hv_targets[y] = bitrand(HV_DIMENSIONS)
         end
@@ -186,13 +182,13 @@ function main()
             end
             testing_time = @elapsed begin
                 len = length(X_test)
-                predicted::Vector{Int8} = Vector{Int8}(undef, len)
+                predicted::Vector{Int} = Vector{Int}(undef, len)
                 @threads for i in 1:len
                     x = X_test[i]
                     tid = Threads.threadid() - n_interact
                     res = results[tid]
                     best_vote = typemin(Int64)
-                    best_cls = typemin(Int8)
+                    best_cls = typemin(Int)
                     @inbounds for (cls, hv_target) in hv_targets
                         mix_target!(res, x, hv_target)
                         pos, neg = vote(tm, tm.clauses, res)
