@@ -16,9 +16,10 @@ using .Tsetlin: TMClassifier, InputVector, train!, unzip, vote, accuracy, litera
 const DATASET = FashionMNIST
 const HV_PATH = joinpath(tempdir(), "hvectors_fmnist")
 const DATASET_PATH = joinpath(tempdir(), "dataset_fmnist")
-const BUNDLE_ACC_TYPE = Float32
+const BUNDLE_ACC_TYPE = Int16
 const HV_DIMENSIONS = 1024 * 64
 const RANDOM_NEGATIVE_SAMPLE = false
+const HORIZONTAL_FLIP_AUGMENTATION = false
 const DATASET_CACHING = false
 
 const X = 28
@@ -43,22 +44,21 @@ const EPOCHS = 1000
 
 
 function bundle(
-    acc::Vector{BUNDLE_ACC_TYPE},
-    image::Matrix{Float32},
-    hvectors::Memory{BitVector},
-)::BitVector
+    acc::Memory{BUNDLE_ACC_TYPE},
+    image::Matrix{BUNDLE_ACC_TYPE},
+    hvectors::Memory{InputVector},
+)::InputVector
     fill!(acc, zero(BUNDLE_ACC_TYPE))
-    scratch = BitVector(undef, HV_DIMENSIONS)
-    chunks = scratch.chunks
+    result = InputVector(HV_DIMENSIONS)
     X, Y = size(image)
     @inbounds for x in 1:X
-        hv_x_chunks = hvectors[x].chunks
+        hv_x_chunks = hvectors[x]
         for y in 1:Y
-            hv_y_chunks = hvectors[X + y].chunks
+            hv_y_chunks = hvectors[X + y]
             weight = image[x, y]
             w_pos = weight
             w_neg = -weight
-            for c in eachindex(chunks)
+            for c in eachindex(result)
                 chunk = hv_x_chunks[c] ⊻ hv_y_chunks[c]
                 base = c * 64 - 63
                 @simd for j in 0:63
@@ -70,7 +70,7 @@ function bundle(
         end
     end
     zero_val = zero(BUNDLE_ACC_TYPE)
-    @inbounds for c in eachindex(chunks)
+    @inbounds for c in eachindex(result)
         chunk = zero(UInt64)
         base = c * 64 - 63
         @simd for j in 0:63
@@ -79,23 +79,23 @@ function bundle(
             bit = ifelse(val != zero_val, val > zero_val, iseven(a))
             chunk |= (UInt64(bit) << j)
         end
-        chunks[c] = chunk
+        result[c] = chunk
     end
-    return scratch
+    return result
 end
 
 
-@inline function mix_target!(result::InputVector, x::BitVector, target::BitVector)
-    @inbounds @simd for i in 1:length(x.chunks)
-        result[i] = x.chunks[i] ⊻ target.chunks[i]
+@inline function mix_target!(result::InputVector, x::InputVector, target::InputVector)
+    @inbounds @simd for i in eachindex(result)
+        result[i] = x[i] ⊻ target[i]
     end
 end
 
 
-@inline function get_negative_hv(hvs::Dict{Int, BitVector}, target::Int)::BitVector
-    while true
+@inline function get_negative_hv(hvs::Dict{Int, InputVector}, target::Int)::InputVector
+    @inbounds while true
         cls, hv = rand(hvs)
-        @inbounds if cls != target
+        if cls != target
             return hv
         end
     end
@@ -109,26 +109,33 @@ if DATASET_CACHING
     println("Done.")
 else
     print("\nPreparing dataset... ")
-    x_train, y_train = unzip([DATASET(:train, Tx=BUNDLE_ACC_TYPE)...])
+    if HORIZONTAL_FLIP_AUGMENTATION
+        X_train, y_train = DATASET(:train, Tx=BUNDLE_ACC_TYPE)[:]
+        x_train = cat(X_train, reverse(X_train, dims=1), dims=3)
+        x_train = [x_train[:, :, i] for i in 1:size(x_train)[3]]
+        y_train = vcat(y_train, y_train)
+    else
+        x_train, y_train = unzip([DATASET(:train, Tx=BUNDLE_ACC_TYPE)...])
+    end
     x_test, y_test = unzip([DATASET(:test, Tx=BUNDLE_ACC_TYPE)...])
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin
         targets_length = length(unique(y_train))
-        hv_targets = Dict{Int, BitVector}()
+        hv_targets = Dict{Int, InputVector}()
         for y in unique(y_train)
-            hv_targets[y] = bitrand(HV_DIMENSIONS)
+            hv_targets[y] = InputVector(bitrand(HV_DIMENSIONS), copy=false)
         end
         serialize(HV_PATH, hv_targets)
 
-        hvectors = Memory{BitVector}(undef, HV_NUMBERS)
+        hvectors = Memory{InputVector}(undef, HV_NUMBERS)
         for i in 1:HV_NUMBERS
-            hvectors[i] = bitrand(HV_DIMENSIONS)
+            hvectors[i] = InputVector(bitrand(HV_DIMENSIONS), copy=false)
         end
 
-        X_train = Vector{BitVector}(undef, length(x_train))
-        X_test = Vector{BitVector}(undef, length(x_test))
-        accs = [zeros(BUNDLE_ACC_TYPE, HV_DIMENSIONS) for _ in 1:n_default]
+        X_train = Vector{InputVector}(undef, length(x_train))
+        X_test = Vector{InputVector}(undef, length(x_test))
+        accs = [Memory{BUNDLE_ACC_TYPE}(undef, HV_DIMENSIONS) for _ in 1:n_default]
         @threads for i in eachindex(x_train)
             tid = Threads.threadid() - n_interact
             X_train[i] = bundle(accs[tid], x_train[i], hvectors)
@@ -171,9 +178,9 @@ function main()
                         mix_target!(res, x, get_negative_hv(hv_targets, y))
                         train!(tm, res, false)
                     else
-                        @inbounds for (cls, hv_target) in hv_targets
+                        for (cls, hv_target) in hv_targets
                             if cls != y
-                                mix_target!(res, x, hv_targets[cls])
+                                mix_target!(res, x, hv_target)
                                 train!(tm, res, false)
                             end
                         end
@@ -189,7 +196,7 @@ function main()
                     res = results[tid]
                     best_vote = typemin(Int64)
                     best_cls = typemin(Int)
-                    @inbounds for (cls, hv_target) in hv_targets
+                    for (cls, hv_target) in hv_targets
                         mix_target!(res, x, hv_target)
                         pos, neg = vote(tm, tm.clauses, res)
                         v = pos - neg
