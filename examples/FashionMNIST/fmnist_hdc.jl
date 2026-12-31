@@ -52,7 +52,7 @@ function bundle!(
     acc::Memory{HV_TYPE},
     scratch::InputVector,
     image::Matrix{HV_TYPE},
-    hvectors::Memory{Vector{HV_TYPE}},
+    hvectors::Memory{Memory{HV_TYPE}},
 )::InputVector
     BLOCK = 2048
     tmp = Memory{HV_TYPE}(undef, BLOCK)
@@ -123,7 +123,7 @@ else
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
     prepare_time = @elapsed begin
-        hvectors = Memory{Vector{HV_TYPE}}(undef, X + Y)
+        hvectors = Memory{Memory{HV_TYPE}}(undef, X + Y)
         hvs = pixel_hypervectors(HV_DIMENSIONS, X, window=PIXEL_SIMILARITY_WINDOW_SIZE)
         for i in 1:X
             v = hvs[:, i]

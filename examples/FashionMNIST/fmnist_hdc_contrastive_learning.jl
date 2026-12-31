@@ -57,7 +57,7 @@ function bundle!(
     acc::Memory{HV_TYPE},
     scratch::InputVector,
     image::Matrix{HV_TYPE},
-    hvectors::Memory{Vector{HV_TYPE}},
+    hvectors::Memory{Memory{HV_TYPE}},
 )::InputVector
     BLOCK = 2048
     tmp = Memory{HV_TYPE}(undef, BLOCK)
@@ -152,7 +152,7 @@ else
         end
         serialize(HV_PATH, hv_targets)
 
-        hvectors = Memory{Vector{HV_TYPE}}(undef, X + Y)
+        hvectors = Memory{Memory{HV_TYPE}}(undef, X + Y)
         hvs = pixel_hypervectors(HV_DIMENSIONS, X, window=PIXEL_SIMILARITY_WINDOW_SIZE)
         for i in 1:X
             v = hvs[:, i]
@@ -223,7 +223,7 @@ function main()
             end
             testing_time = @elapsed begin
                 len = length(y_test)
-                predicted::Vector{Int} = Vector{Int}(undef, len)
+                predicted::Memory{Int} = Memory{Int}(undef, len)
                 @threads for i in 1:len
                     x = view(X_test, :, i)
                     tid = Threads.threadid() - n_interact
