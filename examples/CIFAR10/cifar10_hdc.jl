@@ -59,7 +59,7 @@ function bundle!(
     tmp_b = Memory{HV_TYPE}(undef, BLOCK)
     fill!(acc, zero(HV_TYPE))
     X, Y, C = size(image)
-    C == 3 || throw(DimensionMismatch("ожидается 3 канала"))
+    C == 3 || throw(DimensionMismatch("3 channels are expected"))
     @inbounds for offset in 0:BLOCK:HV_DIMENSIONS-1
         n = min(BLOCK, HV_DIMENSIONS - offset)
         for x in 1:X
