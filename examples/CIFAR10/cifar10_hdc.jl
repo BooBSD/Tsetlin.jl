@@ -14,7 +14,7 @@ using .Tsetlin: TMClassifier, InputVector, InputBatch, train!, unzip
 const HV_PATH = joinpath(tempdir(), "hvectors_cifar")
 const DATASET_PATH = joinpath(tempdir(), "dataset_cifar")
 const HV_TYPE = Float32
-const HV_DIMENSIONS = 1024 * 32
+const HV_DIMENSIONS = 1024 * 64
 const HORIZONTAL_FLIP_AUGMENTATION = false
 const DATASET_CACHING = false
 
@@ -24,17 +24,23 @@ const CHANNELS = 3
 const PIXEL_SIMILARITY_WINDOW_SIZE = 4
 const HV_POWER = 2.5
 
-const CLAUSES = 128
-const T = 1024
-const S = 1024 * 32
-const L = 1024 * 16
-const LF = 1024 * 16
+# const CLAUSES = 64
+# const T = 1024
+# const S = 1024 * 64
+# const L = 1024 * 32
+# const LF = 1024 * 32
 
-# const CLAUSES = 512
-# const T = 1024 * 2
-# const S = 1024 * 32
-# const L = 1024 * 16
-# const LF = 1024 * 16
+const CLAUSES = 256
+const T = 1024 * 2
+const S = 1024 * 64
+const L = 1024 * 32
+const LF = 1024 * 32
+
+# const CLAUSES = 1024
+# const T = 1024 * 4
+# const S = 1024 * 64
+# const L = 1024 * 32
+# const LF = 1024 * 32
 
 const STATES_NUM = 256
 const INCLUDE_LIMIT = 240
