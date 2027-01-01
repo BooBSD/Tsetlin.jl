@@ -35,7 +35,7 @@ const LF = 1024 * 16
 # const S = 1024 * 32
 # const L = 1024 * 16
 # const LF = 1024 * 16
-#
+
 # const CLAUSES = 2048
 # const T = 1024 * 4
 # const S = 1024 * 32
@@ -125,11 +125,14 @@ else
         X_train, y_train = CIFAR100(:train, Tx=HV_TYPE)[:]
         x_train = cat(X_train, reverse(X_train, dims=1), dims=4)
         x_train = [x_train[:, :, :, i] for i in 1:size(x_train)[4]]
+        y_train = y_train[:fine]
         y_train = vcat(y_train, y_train)
     else
         x_train, y_train = unzip([CIFAR100(:train, Tx=HV_TYPE)...])
+        y_train = [y[:fine] for y in y_train]
     end
     x_test, y_test = unzip([CIFAR100(:test, Tx=HV_TYPE)...])
+    y_test = [y[:fine] for y in y_test]
 
     n_default = Threads.nthreads(:default)
     n_interact = Threads.nthreads(:interactive)
@@ -167,8 +170,6 @@ else
             copyto!(view(X_test, :, i), hv)
         end
     end
-    y_train = [y[:fine] for y in y_train]
-    y_test = [y[:fine] for y in y_test]
     serialize(DATASET_PATH, (X_train, y_train, X_test, y_test))
     println("Done. Elapsed in $(Time(0) + Second(round(Int, prepare_time))).")
 end
