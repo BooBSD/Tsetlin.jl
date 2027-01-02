@@ -36,12 +36,6 @@ const LF = 1024 * 16
 # const L = 1024 * 16
 # const LF = 1024 * 16
 
-# const CLAUSES = 2048
-# const T = 1024 * 4
-# const S = 1024 * 32
-# const L = 1024 * 16
-# const LF = 1024 * 16
-
 const STATES_NUM = 256
 const INCLUDE_LIMIT = 240
 const EPOCHS = 1000
